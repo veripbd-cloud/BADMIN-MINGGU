@@ -147,7 +147,8 @@ export default function DetailMemberBulanan() {
       <TopBar profile={profile} />
       <h1>{sesi.label || `${NAMA_BULAN[sesi.bulan]} ${sesi.tahun}`}</h1>
       <p className="subtle">
-        Deadline: {new Date(sesi.deadline_daftar).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB
+        Deadline daftar: {new Date(sesi.deadline_daftar).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB
+        {sesi.deadline_bayar ? ` · Deadline bayar: ${new Date(sesi.deadline_bayar).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB` : ''}
         {' · '}Terdaftar: {pendaftaran.length} orang
       </p>
       {msg && <p className="error">{msg}</p>}
