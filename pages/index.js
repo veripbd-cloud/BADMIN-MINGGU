@@ -254,7 +254,7 @@ export default function Home() {
       )}
 
       <h1 style={{ marginTop: 36 }}>Konfirmasi Member Bulanan</h1>
-      <p className="subtle">Daftar di sini kalau mau lanjut/jadi member bulan ini, lalu bayar iurannya sebelum deadline. Belum daftar atau belum bayar sampai deadline = otomatis jadi harian.</p>
+      <p className="subtle">Daftar di sini kalau mau lanjut/jadi member bulan ini, lalu bayar iurannya sebelum deadline bayar. Belum daftar sampai deadline daftar, atau belum bayar sampai deadline bayar = otomatis jadi harian.</p>
 
       {msgMember && <p className="error">{msgMember}</p>}
 
@@ -276,6 +276,11 @@ export default function Home() {
                 <p className="subtle" style={{ margin: '4px 0 0', fontSize: 11 }}>
                   Deadline daftar: {new Date(sesi.deadline_daftar).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB
                 </p>
+                {sesi.deadline_bayar && (
+                  <p className="subtle" style={{ margin: '2px 0 0', fontSize: 11 }}>
+                    Deadline bayar: {new Date(sesi.deadline_bayar).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB
+                  </p>
+                )}
               </div>
               <div style={{ textAlign: 'right' }}>
                 {lewatDeadline ? (
