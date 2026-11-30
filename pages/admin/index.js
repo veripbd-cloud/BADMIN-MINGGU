@@ -8,7 +8,7 @@ import Memuat from '../../components/Memuat';
 import { tampilToast } from '../../components/Toast';
 
 const TEKS_SESI = 'Sesi main jam 07:00–10:00 di tanggal ini. Deadline batal otomatis: H-1 (sehari sebelumnya) jam 23:59 WIB (setelah itu batal harus lewat admin). Sesi otomatis dianggap selesai begitu lewat jam 10:00.';
-const TEKS_MEMBER = 'Buka sekali tiap bulan buat konfirmasi siapa aja yang lanjut/mau jadi member. Deadline daftar otomatis: 2 hari sejak dibuka, jam 23:59 WIB. Member yang gak daftar sampai deadline otomatis diturunkan jadi harian. Harian yang daftar & bayar lunas otomatis naik jadi member. Khusus bulan Des/Mar/Jun/Sep, member yang terdaftar 3 bulan berturut-turut (termasuk bulan ini) ditagih sesuai "Harga member bulanan (Subsidi)" — isi dulu di Pengaturan sebelum buka sesi bulan itu.';
+const TEKS_MEMBER = 'Buka sekali tiap bulan buat konfirmasi siapa aja yang lanjut/mau jadi member. Deadline daftar otomatis: 2 hari sejak dibuka, jam 23:59 WIB, deadline bayar: 3 hari sejak dibuka, jam 23.59 WIB. Member yang gak daftar sampai deadline daftar ataupun Member/Calon member yang gak bayar sampai deadline bayar otomatis diturunkan jadi harian, tidak tercatat sebagai member dan tidak ada outstanding. Calon Member/Harian yang daftar & bayar lunas otomatis naik jadi member. Khusus bulan Mar/Jun/Sep/Des, member yang terdaftar 3 bulan berturut-turut ditagih sesuai "Harga member bulanan (Subsidi)" — isi dulu di Pengaturan sebelum buka sesi bulan itu.';
 
 function formatRibuan(v) {
   const angka = String(v || '').replace(/\D/g, '');
