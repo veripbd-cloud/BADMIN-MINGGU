@@ -1,8 +1,8 @@
 import { supabaseAdmin, getProfileFromRequest, isAdmin } from '../../../lib/supabaseAdmin';
-import { prosesSesiMember } from '../../../lib/memberBulanan';
+import { prosesSesiMember, prosesBelumBayar } from '../../../lib/memberBulanan';
 
-// Dipanggil saat admin membuka halaman peserta konfirmasi member. Proses jalan SEKALI per sesi
-// (setelah deadline). Membuka halaman bulan lama tidak mengubah apa pun.
+// Dipanggil saat admin membuka halaman peserta konfirmasi member. Dua tahap, masing-masing SEKALI per sesi
+// (setelah deadline): (1) member yang tidak daftar -> harian, (2) yang sudah daftar tapi belum bayar -> harian. Membuka halaman bulan lama tidak mengubah apa pun.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
@@ -23,5 +23,15 @@ export default async function handler(req, res) {
       : hasil.error;
     return res.status(500).json({ error: pesan });
   }
-  return res.status(200).json({ ok: true, ...hasil });
+  // Tahap 2: yang sudah daftar tapi belum bayar sampai deadline. Kegagalan di sini tidak menggagalkan tahap 1.
+  let belumBayar;
+  try {
+    belumBayar = await prosesBelumBayar(sesi);
+  } catch (e) {
+    belumBayar = { error: e.message };
+  }
+  if (belumBayar.error && String(belumBayar.error).includes('diproses_bayar_pada')) {
+    belumBayar = { error: 'Kolom diproses_bayar_pada belum ada. Jalankan migrasi_member_belum_bayar.sql di Supabase dulu.' };
+  }
+  return res.status(200).json({ ok: true, ...hasil, belumBayar });
 }
