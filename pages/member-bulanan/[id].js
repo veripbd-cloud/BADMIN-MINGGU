@@ -155,6 +155,25 @@ export default function DetailMemberBulanan() {
       {hasilProses?.diturunkan > 0 && (
         <p className="subtle">{hasilProses.diturunkan} member diturunkan jadi harian karena gak daftar bulan ini.</p>
       )}
+      {hasilProses?.belumBayar?.diturunkan?.length > 0 && (
+        <p className="subtle">
+          {hasilProses.belumBayar.diturunkan.length} member diturunkan jadi harian karena belum bayar sampai deadline:{' '}
+          <strong>{hasilProses.belumBayar.diturunkan.join(', ')}</strong>. Kalau ternyata sudah bayar tunai, tambahkan lagi
+          lewat "Tambah peserta" lalu tandai lunas di Kas.
+        </p>
+      )}
+      {hasilProses?.belumBayar?.batalNaik?.length > 0 && (
+        <p className="subtle">
+          {hasilProses.belumBayar.batalNaik.length} pemain harian batal naik jadi member karena belum bayar sampai deadline:{' '}
+          <strong>{hasilProses.belumBayar.batalNaik.join(', ')}</strong>.
+        </p>
+      )}
+      {hasilProses?.belumBayar?.peringatan && (
+        <p className="subtle" style={{ color: '#e8988c' }}>{hasilProses.belumBayar.peringatan}</p>
+      )}
+      {hasilProses?.belumBayar?.error && (
+        <p className="subtle" style={{ color: '#e8988c' }}>{hasilProses.belumBayar.error}</p>
+      )}
       {(hasilProses?.sudah || hasilProses?.dilewati) && (
         <p className="subtle" style={{ fontSize: 11 }}>
           Sesi ini sudah diproses sebelumnya, jadi halaman ini hanya untuk melihat daftar peserta.
