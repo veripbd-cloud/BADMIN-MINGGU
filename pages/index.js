@@ -254,7 +254,7 @@ export default function Home() {
       )}
 
       <h1 style={{ marginTop: 36 }}>Konfirmasi Member Bulanan</h1>
-      <p className="subtle">Daftar di sini kalau mau lanjut/jadi member bulan ini. Belum daftar sampai deadline = otomatis jadi harian bulan depan.</p>
+      <p className="subtle">Daftar di sini kalau mau lanjut/jadi member bulan ini, lalu bayar iurannya sebelum deadline. Belum daftar atau belum bayar sampai deadline = otomatis jadi harian.</p>
 
       {msgMember && <p className="error">{msgMember}</p>}
 
