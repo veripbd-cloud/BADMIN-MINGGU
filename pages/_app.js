@@ -15,7 +15,7 @@ export default function App({ Component, pageProps }) {
 
         {/* Bisa dipasang di layar HP seperti aplikasi */}
         <link rel="manifest" href="/api/manifest" />
-        <meta name="theme-color" content="#10261d" />
+        <meta name="theme-color" content="#000000" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black" />
