@@ -7,8 +7,8 @@ import Memuat from '../../components/Memuat';
 import { tampilToast } from '../../components/Toast';
 import { kelompokkanPeserta, bisaDiaksi, jalankanBerbatas } from '../../lib/aksiPeserta';
 import { KotakCentang, DuaKolom, BarisKompak } from '../../components/DaftarPilih';
+import { bacaDaftarLapangan } from '../../lib/lapangan';
 
-const DAFTAR_LAPANGAN = ['A6', 'A7', 'A9', 'A10'];
 
 function namaPeserta(p, profiles) {
   return profiles[p.player_id]?.nama || p.nama_guest || 'Guest';
@@ -210,6 +210,9 @@ export default function DetailSesi() {
 
   if (loading || !sesi) return <Memuat />;
 
+  // Lapangan yang dipakai sesi ini (sesi lama tanpa data ini = 4 lapangan bawaan seperti sebelumnya)
+  const daftarLapangan = bacaDaftarLapangan(sesi.daftar_lapangan);
+
   const sesiBerakhir = new Date() > new Date(sesi.tanggal + 'T10:00:00+07:00');
   const bisaAdminKontrol = isAdmin && !sesiBerakhir;
 
@@ -329,7 +332,7 @@ export default function DetailSesi() {
           <h2>Lapangan</h2>
           <p className="subtle">Klik pemain dari antrian di bawah kartu lapangan buat mulai main, atau klik Selesai kalau game-nya udah kelar.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 12 }}>
-            {DAFTAR_LAPANGAN.map((kode) => {
+            {daftarLapangan.map((kode) => {
               const pemain = pemainDiLapangan(kode);
               const kosong = pemain.length === 0;
               const terpilihDiLapanganLain = new Set(
