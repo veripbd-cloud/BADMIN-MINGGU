@@ -1,12 +1,12 @@
 :root {
-  --court-green: #1b3a2f;
-  --court-green-dark: #10261d;
-  --line-white: #f4f7f2;
+  --court-green: #1a1a1a;
+  --court-green-dark: #000000;
+  --line-white: #f5f5f5;
   --shuttle-yellow: #e8b64c;
   --clay-red: #b5493a;
-  --ink: #0d1a15;
-  --muted: #9fb3aa;
-  --card-bg: #16302691;
+  --ink: #000000;
+  --muted: #a3a3a3;
+  --card-bg: #161616cc;
   --radius: 10px;
   --font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Helvetica, Arial, sans-serif;
   --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Helvetica, Arial, sans-serif;
@@ -52,7 +52,7 @@ button.secondary { background: transparent; border: 1px solid #ffffff44; color: 
 button.secondary:hover:not(:disabled) { border-color: #ffffff77; background: #ffffff0d; filter: none; }
 button.danger { background: var(--clay-red); color: var(--line-white); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-input, select, textarea { font-family: var(--font-body); font-size: 11px; padding: 8px 10px; border-radius: 8px; border: 1px solid #ffffff33; background: #0000002e; color: var(--line-white); width: 100%; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+input, select, textarea { font-family: var(--font-body); font-size: 11px; padding: 8px 10px; border-radius: 8px; border: 1px solid #ffffff33; background: #ffffff0d; color: var(--line-white); width: 100%; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: #e8b64c99; box-shadow: 0 0 0 3px #e8b64c1f; }
 /* Fix kontras isi dropdown -- tanpa ini, browser sering nampilin opsi dropdown
    pakai warna native OS (putih di atas abu-abu terang) yang gak kebaca di tema gelap ini. */
