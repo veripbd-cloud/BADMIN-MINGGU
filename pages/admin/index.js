@@ -6,6 +6,7 @@ import { useAuth, getAccessToken } from '../../lib/useAuth';
 import TopBar from '../../components/TopBar';
 import Memuat from '../../components/Memuat';
 import { tampilToast } from '../../components/Toast';
+import { cekDaftarLapangan, daftarLapanganUntukForm, LAPANGAN_MAKS } from '../../lib/lapangan';
 
 const TEKS_SESI = 'Sesi main jam 07:00–10:00 di tanggal ini. Deadline batal otomatis: H-1 (sehari sebelumnya) jam 23:59 WIB (setelah itu batal harus lewat admin). Sesi otomatis dianggap selesai begitu lewat jam 10:00.';
 const TEKS_MEMBER = 'Buka sekali tiap bulan buat konfirmasi siapa aja yang lanjut/mau jadi member. Deadline daftar otomatis: 2 hari sejak dibuka, jam 23:59 WIB, deadline bayar: 3 hari sejak dibuka, jam 23.59 WIB. Member yang gak daftar sampai deadline daftar ataupun Member/Calon member yang gak bayar sampai deadline bayar otomatis diturunkan jadi harian, tidak tercatat sebagai member dan tidak ada outstanding. Calon Member/Harian yang daftar & bayar lunas otomatis naik jadi member. Khusus bulan Mar/Jun/Sep/Des, member yang terdaftar 3 bulan berturut-turut ditagih sesuai "Harga member bulanan (Subsidi)" — isi dulu di Pengaturan sebelum buka sesi bulan itu.';
@@ -54,8 +55,30 @@ export default function AdminPage() {
 
   useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
 
+  // Jumlah Lapangan diubah -> kolom Nama Tiap Lapangan ikut menyesuaikan (nama yang sudah diisi dipertahankan)
+  function ubahJumlahLapangan(teks) {
+    const n = parseInt(teks, 10);
+    if (!Number.isInteger(n) || n < 1) {
+      setPengaturan({ ...pengaturan, jumlah_lapangan: String(teks).replace(/[^0-9]/g, '') });
+      return;
+    }
+    const jumlah = Math.min(n, LAPANGAN_MAKS);
+    const lama = daftarLapanganUntukForm(pengaturan.daftar_lapangan);
+    const baru = Array.from({ length: jumlah }, (_, i) => lama[i] ?? '');
+    setPengaturan({ ...pengaturan, jumlah_lapangan: String(jumlah), daftar_lapangan: JSON.stringify(baru) });
+  }
+
+  function ubahNamaLapangan(indeks, teks) {
+    const baru = daftarLapanganUntukForm(pengaturan.daftar_lapangan).map((x, i) => (i === indeks ? teks : x));
+    setPengaturan({ ...pengaturan, jumlah_lapangan: String(baru.length), daftar_lapangan: JSON.stringify(baru) });
+  }
+
   async function simpanPengaturan(e) {
     e.preventDefault();
+    if ('jumlah_lapangan' in pengaturan || 'daftar_lapangan' in pengaturan) {
+      const pesanLapangan = cekDaftarLapangan(pengaturan.jumlah_lapangan, daftarLapanganUntukForm(pengaturan.daftar_lapangan));
+      if (pesanLapangan) { tampilPesan(pesanLapangan, true); return; }
+    }
     const token = await getAccessToken();
     const res = await fetch('/api/admin/pengaturan', {
       method: 'POST',
@@ -118,7 +141,7 @@ export default function AdminPage() {
       });
       const json = await res.json();
       if (!res.ok) { tampilPesan(json.error, true); return; }
-      tampilPesan('Sesi baru dibuat.');
+      tampilPesan(json.peringatan ? 'Sesi baru dibuat. ' + json.peringatan : 'Sesi baru dibuat.', !!json.peringatan);
     } else if (buatJenis === 'member') {
       const [tahun, bulan] = buatForm.bulanTahun.split('-').map(Number);
       const res = await fetch('/api/admin/buka-sesi-member', {
@@ -133,6 +156,9 @@ export default function AdminPage() {
     setBuatForm({ tanggal: '', bulanTahun: '', label: '' });
     load();
   }
+
+  const namaLapanganForm = daftarLapanganUntukForm(pengaturan.daftar_lapangan);
+  const jumlahLapanganForm = pengaturan.jumlah_lapangan ?? String(namaLapanganForm.length);
 
   if (loading || !isAdmin) return <Memuat />;
 
@@ -168,7 +194,7 @@ export default function AdminPage() {
 
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="card-row" style={{ cursor: 'pointer', userSelect: 'none' }} onClick={() => setPengaturanTerbuka(!pengaturanTerbuka)}>
-          <strong>Pengaturan Harga, Kuota & Nama Brand</strong>
+          <strong>Pengaturan Harga, Kuota, Lapangan & Nama Brand</strong>
           <span style={{ fontSize: 12, lineHeight: 1 }}>{pengaturanTerbuka ? '▲' : '▼'}</span>
         </div>
 
@@ -193,6 +219,21 @@ export default function AdminPage() {
             <input value={pengaturan.kuota_total || ''} onChange={(e) => setPengaturan({ ...pengaturan, kuota_total: e.target.value })} />
             <label>Kuota guest per sesi (pemain dadakan tanpa akun)</label>
             <input value={pengaturan.kuota_guest || ''} onChange={(e) => setPengaturan({ ...pengaturan, kuota_guest: e.target.value })} />
+
+            <p style={{ fontWeight: 600, fontSize: 12, margin: '24px 0 0' }}>Lapangan</p>
+            <label>Jumlah Lapangan</label>
+            <input type="number" min="1" max={LAPANGAN_MAKS} value={jumlahLapanganForm} onChange={(e) => ubahJumlahLapangan(e.target.value)} />
+            <label>Nama Tiap Lapangan</label>
+            {namaLapanganForm.map((nama, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                <span className="subtle" style={{ width: 74, flex: 'none', fontSize: 11 }}>Lapangan {i + 1}</span>
+                <input value={nama} placeholder="mis. A6" maxLength={20} onChange={(e) => ubahNamaLapangan(i, e.target.value)} />
+              </div>
+            ))}
+            <p className="subtle" style={{ fontSize: 11, margin: '8px 0 0' }}>
+              Berlaku untuk sesi mingguan yang dibuat setelah disimpan. Sesi yang sudah ada tetap memakai lapangannya sendiri.
+            </p>
+
             <div className="form-actions"><button type="submit">Simpan Pengaturan</button></div>
           </form>
         )}
