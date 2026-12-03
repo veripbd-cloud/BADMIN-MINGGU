@@ -1,5 +1,6 @@
 import { supabaseAdmin, getProfileFromRequest, isAdmin } from '../../../lib/supabaseAdmin';
 import { prosesSesiTertunggak } from '../../../lib/memberBulanan';
+import { bacaDaftarLapangan } from '../../../lib/lapangan';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
@@ -16,19 +17,28 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'tanggal & deadline_batal wajib diisi' });
   }
 
-  const { data, error } = await supabaseAdmin
-    .from('sesi')
-    .insert({
-      tanggal,
-      label: label || null,
-      kuota_total: parseInt(kuota_total || '30', 10),
-      kuota_member: parseInt(kuota_member || '20', 10),
-      kuota_harian: parseInt(kuota_harian || '10', 10),
-      deadline_batal,
-      status: 'buka',
-    })
-    .select()
-    .single();
+  // Lapangan sesi ini = pengaturan saat sesi dibuat (disalin, jadi sesi yang sudah ada tidak ikut berubah)
+  const { data: setLapangan } = await supabaseAdmin
+    .from('pengaturan').select('value').eq('key', 'daftar_lapangan').maybeSingle();
+  const daftarLapangan = bacaDaftarLapangan(setLapangan?.value);
+
+  const barisSesi = {
+    tanggal,
+    label: label || null,
+    kuota_total: parseInt(kuota_total || '30', 10),
+    kuota_member: parseInt(kuota_member || '20', 10),
+    kuota_harian: parseInt(kuota_harian || '10', 10),
+    deadline_batal,
+    status: 'buka',
+  };
+  let { data, error } = await supabaseAdmin
+    .from('sesi').insert({ ...barisSesi, daftar_lapangan: daftarLapangan }).select().single();
+  let peringatan;
+  if (error && String(error.message).includes('daftar_lapangan')) {
+    // SQL belum dijalankan: tetap bisa bikin sesi (pakai lapangan bawaan), tapi kasih tahu
+    ({ data, error } = await supabaseAdmin.from('sesi').insert(barisSesi).select().single());
+    peringatan = 'Kolom daftar_lapangan belum ada, jadi sesi ini memakai 4 lapangan bawaan. Jalankan migrasi_lapangan.sql di Supabase.';
+  }
 
   if (error) return res.status(500).json({ error: error.message });
 
@@ -55,5 +65,5 @@ export default async function handler(req, res) {
     }
   }
 
-  return res.status(200).json({ data, jumlah_member_auto_join: semuaMember?.length || 0 });
+  return res.status(200).json({ data, jumlah_member_auto_join: semuaMember?.length || 0, peringatan });
 }

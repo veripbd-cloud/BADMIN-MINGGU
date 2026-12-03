@@ -1,4 +1,5 @@
 import { supabaseAdmin, getProfileFromRequest, isAdmin } from '../../../lib/supabaseAdmin';
+import { cekDaftarLapangan } from '../../../lib/lapangan';
 
 export default async function handler(req, res) {
   // Baca & ubah pengaturan: dua-duanya khusus admin. (Nama brand yang perlu tampil ke semua
@@ -15,8 +16,20 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
+    const body = { ...(req.body || {}) };
+
+    // Lapangan: jumlah dan nama harus cocok (dicek di sini juga, bukan cuma di formulir)
+    if ('jumlah_lapangan' in body || 'daftar_lapangan' in body) {
+      let nama = null;
+      try { nama = JSON.parse(body.daftar_lapangan); } catch (e) { /* dicek di bawah */ }
+      const pesan = cekDaftarLapangan(body.jumlah_lapangan, nama);
+      if (pesan) return res.status(400).json({ error: pesan });
+      body.jumlah_lapangan = String(nama.length);
+      body.daftar_lapangan = JSON.stringify(nama.map((x) => String(x).trim()));
+    }
+
     const gagal = [];
-    for (const [key, value] of Object.entries(req.body || {})) {
+    for (const [key, value] of Object.entries(body)) {
       const { error } = await supabaseAdmin
         .from('pengaturan')
         .upsert({ key, value: String(value ?? ''), updated_at: new Date().toISOString() });
