@@ -21,8 +21,8 @@ export default async function handler(req, res) {
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#10261d',
-    theme_color: '#10261d',
+    background_color: '#000000',
+    theme_color: '#000000',
     icons: [
       { src: '/icon-app-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icon-app-512.png', sizes: '512x512', type: 'image/png' },
