@@ -76,7 +76,8 @@ Urutan SQL (jalankan di Supabase → SQL Editor, sekali saja per file):
 5. **Keamanan**: `migrasi_lock_profiles.sql` dan `migrasi_lock_pendaftaran.sql`
 6. `cek_status_database.sql` → jalankan untuk memastikan langkah 5 benar-benar terpasang
 7. `tutup_baca_langsung.sql` (opsional, setelah Kas, Profil, dan halaman peserta konfirmasi dicek normal)
-8. `migrasi_member_belum_bayar.sql` → tahap 2 member bulanan (yang daftar tapi belum bayar sampai deadline diturunkan jadi harian)
+8. `migrasi_member_belum_bayar.sql` → deadline bayar (3 hari sejak dibuka) + tahap 2 member bulanan (yang daftar tapi belum bayar sampai deadline bayar diturunkan jadi harian); aman dijalankan ulang
+9. `migrasi_lapangan.sql` → kolom daftar lapangan per sesi (jumlah & nama lapangan diatur di Pengaturan)
 
 Catatan: `schema.sql` adalah skema awal dan tidak mencerminkan semua perubahan; sebagian perubahan
 dilakukan lewat migrasi. `migrasi_member_sejak.sql` dan `bersihkan_histori.sql` bukan bagian setup
