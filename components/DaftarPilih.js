@@ -12,7 +12,7 @@ export function KotakCentang({ aktif }) {
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         border: `1.5px solid ${aktif ? '#e8b64c' : '#ffffff66'}`,
         background: aktif ? '#e8b64c' : 'transparent',
-        color: '#0d1a15', fontSize: 12, fontWeight: 700, lineHeight: 1,
+        color: '#000', fontSize: 12, fontWeight: 700, lineHeight: 1,
         transition: 'background 0.15s, border-color 0.15s',
       }}
     >
@@ -51,7 +51,7 @@ export function BarisPilih({ label, subteks, kanan, warnaKanan, terpilih, bisaPi
         padding: '8px 12px', marginBottom: 6, borderRadius: 10,
         border: `1px solid ${terpilih ? '#e8b64c' : '#ffffff1a'}`,
         borderLeft: `3px solid ${terpilih ? '#e8b64c' : garis}`,
-        background: terpilih ? '#e8b64c26' : '#16302691',
+        background: terpilih ? '#e8b64c26' : 'var(--card-bg)',
         cursor: bisaPilih ? 'pointer' : 'default',
         opacity: redup && !terpilih ? 0.7 : 1,
         userSelect: 'none',
@@ -81,7 +81,7 @@ export function BarisKompak({ label, terpilih, bisaPilih, onToggle, garis = '#ff
         padding: '6px 8px', marginBottom: 5, borderRadius: 8,
         border: `1px solid ${terpilih ? '#e8b64c' : '#ffffff1a'}`,
         borderLeft: `3px solid ${terpilih ? '#e8b64c' : garis}`,
-        background: terpilih ? '#e8b64c26' : '#16302691',
+        background: terpilih ? '#e8b64c26' : 'var(--card-bg)',
         cursor: bisaPilih ? 'pointer' : 'default',
         opacity: redup && !terpilih ? 0.7 : 1,
         userSelect: 'none',

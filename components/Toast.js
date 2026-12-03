@@ -36,7 +36,7 @@ export default function ToastHost() {
           key={t.id}
           style={{
             maxWidth: '88vw', padding: '10px 18px', borderRadius: 999, fontSize: 12, fontWeight: 600,
-            background: '#1b3a2f', color: t.tipe === 'error' ? '#e8988c' : '#f4f7f2',
+            background: '#1a1a1a', color: t.tipe === 'error' ? '#e8988c' : '#f4f7f2',
             border: `1px solid ${t.tipe === 'error' ? '#b5493a' : '#e8b64c'}`,
             boxShadow: '0 6px 24px #00000066',
             opacity: t.keluar ? 0 : 1, transition: 'opacity 0.4s ease',
