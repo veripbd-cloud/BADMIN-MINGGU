@@ -5,8 +5,9 @@ import { useAuth, getAccessToken } from '../../lib/useAuth';
 import TopBar from '../../components/TopBar';
 import Memuat from '../../components/Memuat';
 import { tampilToast } from '../../components/Toast';
-import { kelompokkanPeserta, bisaDiaksi, jalankanBerbatas } from '../../lib/aksiPeserta';
-import { KotakCentang, DuaKolom, BarisKompak } from '../../components/DaftarPilih';
+import { kelompokkanPeserta, bisaDiaksi, jalankanBerbatas, sudahPulang } from '../../lib/aksiPeserta';
+import { KotakCentang, BarisKompak } from '../../components/DaftarPilih';
+import { namaLapangan } from '../../lib/namaPemain';
 import { bacaDaftarLapangan } from '../../lib/lapangan';
 
 
@@ -31,12 +32,12 @@ export default function DetailSesi() {
   const [semuaPendaftaran, setSemuaPendaftaran] = useState([]);
   const [profiles, setProfiles] = useState({});
   const [pilihanPerLapangan, setPilihanPerLapangan] = useState({});
-  const [namaGuestBaru, setNamaGuestBaru] = useState('');
+  const [barisBaru, setBarisBaru] = useState(() => Array.from({ length: 5 }, () => ({ nama: '', grade: '' })));
+  const [semuaAkun, setSemuaAkun] = useState([]);
+  const [sedangTambah, setSedangTambah] = useState(false);
   const [msg, setMsg] = useState('');
 
-  const [bukaMember, setBukaMember] = useState(false);
-  const [bukaHarian, setBukaHarian] = useState(false);
-  const [bukaGuest, setBukaGuest] = useState(false);
+  const [bukaTerdaftar, setBukaTerdaftar] = useState(false);
   const [bukaAntrian, setBukaAntrian] = useState(false);
   const [barSiap, setBarSiap] = useState(false);
   const [memproses, setMemproses] = useState(false);
@@ -74,6 +75,11 @@ export default function DetailSesi() {
       (profilesData || []).forEach((pr) => { map[pr.id] = pr; });
       setProfiles(map);
     }
+
+    if (isAdmin) { // semua akun yang sudah di-approve, untuk pilihan di "Tambahkan Pemain"
+      const { data: akunData } = await supabase.from('profiles').select('*').eq('status_approval', 'approved').order('nama', { ascending: true });
+      setSemuaAkun(akunData || []);
+    }
   }
 
   useEffect(() => { load(); }, [id, isAdmin]);
@@ -98,7 +104,7 @@ export default function DetailSesi() {
   const totalTerisi = terdaftarMember.length + totalHarianGuest;
 
   const antrianMenunggu = semuaTerdaftar
-    .filter((p) => p.waktu_checkin && p.status_main !== 'main')
+    .filter((p) => p.waktu_checkin && p.status_main !== 'main' && !sudahPulang(p))
     .sort((a, b) => new Date(a.waktu_checkin) - new Date(b.waktu_checkin));
 
   function pemainDiLapangan(kodeLapangan) {
@@ -128,12 +134,54 @@ export default function DetailSesi() {
     load();
   }
 
-  async function tambahGuest(e) {
-    e.preventDefault();
-    if (!namaGuestBaru.trim()) return;
+  // Pemain yang bisa dipilih di "Tambahkan Pemain": akun yang belum terdaftar di sesi ini
+  const idSudahDaftar = new Set(semuaPendaftaran.filter((p) => p.status_daftar !== 'batal' && p.player_id).map((p) => p.player_id));
+  const akunTersedia = semuaAkun.filter((a) => !idSudahDaftar.has(a.id));
+  const cariAkun = (nama) => {
+    const kunci = String(nama || '').trim().toLowerCase();
+    return kunci ? akunTersedia.find((a) => (a.nama || '').trim().toLowerCase() === kunci) : undefined;
+  };
+
+  function ubahBaris(indeks, perubahan) {
+    setBarisBaru((lama) => lama.map((b, i) => (i === indeks ? { ...b, ...perubahan } : b)));
+  }
+
+  // Tambahkan sampai 5 pemain sekaligus: nama yang cocok dengan akun = pemain berakun, selain itu pemain baru + Grade
+  async function tambahPemain() {
+    const isi = barisBaru.map((b) => ({ nama: b.nama.trim(), grade: b.grade })).filter((b) => b.nama);
+    if (isi.length === 0) { tampilToast('Isi minimal satu nama pemain', 'error'); return; }
+
+    const dipakai = new Set();
+    const pemain = [];
+    for (const b of isi) {
+      const kunci = b.nama.toLowerCase();
+      if (dipakai.has(kunci)) { tampilToast(`Nama "${b.nama}" diisi dua kali`, 'error'); return; }
+      dipakai.add(kunci);
+      const akun = cariAkun(b.nama);
+      if (akun) pemain.push({ player_id: akun.id });
+      else if (['A', 'B', 'C'].includes(b.grade)) pemain.push({ nama: b.nama, grade: b.grade });
+      else { tampilToast(`Pilih Grade dulu untuk ${b.nama}`, 'error'); return; }
+    }
+
+    setSedangTambah(true);
     setMsg('');
-    const hasil = await apiCall('/api/admin/tambah-guest', { sesi_id: id, nama_guest: namaGuestBaru.trim() }, 'Guest ditambahkan ✓');
-    if (hasil.ok) setNamaGuestBaru('');
+    const hasil = await apiCall('/api/admin/tambah-pemain', { sesi_id: id, pemain });
+    setSedangTambah(false);
+    if (!hasil.ok) return;
+
+    const json = hasil.json || {};
+    const daftarHasil = json.hasil || [];
+    if (json.berhasil > 0) tampilToast(`${json.berhasil} pemain ditambahkan ✓`);
+    if (json.gagal > 0) {
+      const alasan = daftarHasil.filter((h) => !h.ok).map((h) => `${h.nama || 'Pemain'}: ${h.error}`).join('; ');
+      setMsg(`${json.gagal} gagal ditambahkan: ${alasan}`);
+      tampilToast(`${json.gagal} gagal ditambahkan`, 'error');
+    }
+    if (json.peringatan) setMsg((lama) => (lama ? lama + ' ' : '') + json.peringatan);
+
+    // yang berhasil dikosongkan, yang gagal tetap di formulir supaya bisa dikoreksi
+    const sisa = isi.filter((_, i) => !(daftarHasil[i] && daftarHasil[i].ok));
+    setBarisBaru([...sisa, ...Array.from({ length: 5 }, () => ({ nama: '', grade: '' }))].slice(0, 5));
     load();
   }
 
@@ -179,19 +227,20 @@ export default function DetailSesi() {
 
     // Konfirmasi "yakin?" dipertahankan untuk Cancel (dan Ralat)
     if (aksi === 'cancel' && !confirm(`Batalkan ${sasaran.length} pendaftaran? Slot akan otomatis dicoba diberikan ke waiting list.`)) return false;
-    if (aksi === 'ralat' && !confirm(`Ralat status ${sasaran.length} orang? Outstanding yang belum dibayar (kalau ada) akan ikut dihapus.`)) return false;
+    if (aksi === 'ralat' && !confirm(`Ralat ${sasaran.length} orang? Status dikembalikan seperti sebelum check-in (yang tadi salah Pulang kembali On). Tagihan harian tidak dihapus.`)) return false;
 
     setMemproses(true);
     setMsg('');
 
     const satu = async (pid) => {
-      if (aksi === 'hadir') {
+      if (aksi === 'on') {
         const a = await apiCall('/api/admin/checkin', { pendaftaran_id: pid });
         if (!a.ok) return false;
         const b = await apiCall('/api/admin/tandai-hadir', { pendaftaran_id: pid, status_hadir: 'hadir' });
         return b.ok;
       }
-      if (aksi === 'tidak_hadir') return (await apiCall('/api/admin/tandai-hadir', { pendaftaran_id: pid, status_hadir: 'no_show' })).ok;
+      if (aksi === 'off') return (await apiCall('/api/admin/tandai-hadir', { pendaftaran_id: pid, status_hadir: 'no_show' })).ok;
+      if (aksi === 'pulang') return (await apiCall('/api/admin/pulang', { pendaftaran_id: pid })).ok;
       if (aksi === 'ralat') return (await apiCall('/api/admin/ralat-hadir', { pendaftaran_id: pid })).ok;
       return (await apiCall('/api/admin/batalkan-pendaftaran', { pendaftaran_id: pid })).ok;
     };
@@ -201,7 +250,7 @@ export default function DetailSesi() {
     const berhasil = hasil.filter(Boolean).length;
     setMemproses(false);
 
-    const kata = { hadir: 'ditandai hadir', tidak_hadir: 'ditandai tidak hadir', ralat: 'diralat', cancel: 'dibatalkan' }[aksi];
+    const kata = { on: 'ditandai On', off: 'ditandai Off', pulang: 'ditandai Pulang', ralat: 'diralat', cancel: 'dibatalkan' }[aksi];
     if (berhasil > 0) tampilToast(`${berhasil} orang ${kata} ✓${dilewati > 0 ? ` (${dilewati} dilewati)` : ''}`);
     if (berhasil < sasaran.length) tampilToast(`${sasaran.length - berhasil} gagal diproses`, 'error');
     await load();
@@ -272,37 +321,59 @@ export default function DetailSesi() {
       {sesiBerakhir && <p className="badge done" style={{ display: 'inline-block', marginBottom: 10 }}>Sesi sudah berakhir (lewat jam 10:00) — kontrol admin dikunci</p>}
       {msg && <p className="error">{msg}</p>}
 
-      <HeaderCollapse terbuka={bukaMember} onToggle={() => setBukaMember(!bukaMember)}>
-        Terdaftar — Member ({terdaftarMember.length}/{totalMemberSesi})
+      <HeaderCollapse terbuka={bukaTerdaftar} onToggle={() => setBukaTerdaftar(!bukaTerdaftar)}>
+        Terdaftar ({totalTerisi}/{sesi.kuota_total})
       </HeaderCollapse>
-      {bukaMember && (
-        <DaftarPeserta items={terdaftarMember} profiles={profiles} bisaKontrol={bisaAdminKontrol} sibuk={memproses} onAksi={jalankanAksi} />
+      {bukaTerdaftar && (
+        <DaftarTerdaftar
+          kiri={terdaftarMember}
+          kanan={[...terdaftarHarian, ...terdaftarGuest]}
+          profiles={profiles}
+          bisaKontrol={bisaAdminKontrol}
+          sibuk={memproses}
+          onAksi={jalankanAksi}
+        />
       )}
 
-      <HeaderCollapse terbuka={bukaHarian} onToggle={() => setBukaHarian(!bukaHarian)}>
-        Terdaftar — Harian ({terdaftarHarian.length})
-      </HeaderCollapse>
-      {bukaHarian && (
-        <DaftarPeserta items={terdaftarHarian} profiles={profiles} bisaKontrol={bisaAdminKontrol} sibuk={memproses} onAksi={jalankanAksi} />
-      )}
-
-      <HeaderCollapse terbuka={bukaGuest} onToggle={() => setBukaGuest(!bukaGuest)}>
-        Guest ({terdaftarGuest.length})
-      </HeaderCollapse>
-      {bukaGuest && (
-        <>
-          <p className="subtle" style={{ fontSize: 11 }}>Pemain dadakan yang ditambahkan langsung oleh admin, tanpa perlu akun. Ikut kena tagihan sama seperti harian saat ditandai Hadir.</p>
-          <DaftarPeserta items={terdaftarGuest} profiles={profiles} bisaKontrol={bisaAdminKontrol} sibuk={memproses} onAksi={jalankanAksi} />
-        </>
-      )}
       {isAdmin && (
-        <form className="card" onSubmit={tambahGuest} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-          <div style={{ flex: 1 }}>
-            <label style={{ marginTop: 0 }}>Nama guest baru</label>
-            <input value={namaGuestBaru} onChange={(e) => setNamaGuestBaru(e.target.value)} placeholder="misal: Teman si Andi" />
+        <div className="card">
+          <strong>Tambahkan Pemain</strong>
+          <p className="subtle" style={{ fontSize: 11, margin: '6px 0 8px' }}>
+            Ketik nama untuk memilih pemain yang punya akun (Member/Harian), atau isi nama baru lalu pilih Grade.
+            Pemain baru ikut kena tagihan seperti harian.
+          </p>
+          <datalist id="daftar-akun">
+            {akunTersedia.map((a) => <option key={a.id} value={a.nama} />)}
+          </datalist>
+          {barisBaru.map((b, i) => {
+            const akun = cariAkun(b.nama);
+            return (
+              <div key={i} style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                <input
+                  list="daftar-akun"
+                  style={{ flex: 1, minWidth: 0 }}
+                  value={b.nama}
+                  placeholder={`Pemain ${i + 1}`}
+                  onChange={(e) => ubahBaris(i, { nama: e.target.value })}
+                />
+                <select
+                  style={{ width: 96, flex: 'none' }}
+                  disabled={!!akun}
+                  value={akun ? (akun.grade || '') : b.grade}
+                  onChange={(e) => ubahBaris(i, { grade: e.target.value })}
+                >
+                  <option value="">{akun ? '-' : 'Grade'}</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="C">C</option>
+                </select>
+              </div>
+            );
+          })}
+          <div className="form-actions">
+            <button onClick={tambahPemain} disabled={!bisaAdminKontrol || sedangTambah}>{sedangTambah ? 'Menambahkan…' : 'Tambahkan'}</button>
           </div>
-          <button type="submit" disabled={!bisaAdminKontrol}>Tambah Guest</button>
-        </form>
+        </div>
       )}
 
       {(waitingMember.length > 0 || waitingHarian.length > 0) && (
@@ -352,7 +423,7 @@ export default function DetailSesi() {
                       <div style={{ marginBottom: 10 }}>
                         {pemain.map((p) => (
                           <div key={p.id} style={{ fontSize: 14, marginBottom: 4 }}>
-                            {namaPeserta(p, profiles)} <span className="subtle" style={{ fontSize: 12 }}>({p.jumlah_game}x sebelumnya)</span>
+                            {namaLapangan(p, profiles)} <span className="subtle" style={{ fontSize: 12 }}>({p.jumlah_game}x sebelumnya)</span>
                           </div>
                         ))}
                       </div>
@@ -376,7 +447,7 @@ export default function DetailSesi() {
                               style={{ fontSize: 13, padding: '6px 10px' }}
                               onClick={() => togglePilihan(kode, p.id)}
                             >
-                              {namaPeserta(p, profiles)}
+                              {namaLapangan(p, profiles)}
                             </button>
                           );
                         })}
@@ -404,7 +475,7 @@ export default function DetailSesi() {
               {antrianMenunggu.map((p, idx) => (
                 <div className="card" key={p.id}>
                   <div className="card-row">
-                    <span>{idx + 1}. {namaPeserta(p, profiles)} — {p.jumlah_game}x main</span>
+                    <span>{idx + 1}. {namaLapangan(p, profiles)} — {p.jumlah_game}x main</span>
                     <span className="badge">sejak {new Date(p.waktu_checkin).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB</span>
                   </div>
                 </div>
@@ -417,16 +488,17 @@ export default function DetailSesi() {
   );
 }
 
-// Daftar peserta ala Gmail: tombol aksi di atas, kotak centang per nama, bisa pilih banyak sekaligus.
-function DaftarPeserta({ items, profiles, bisaKontrol, sibuk, onAksi }) {
+// Daftar "Terdaftar": dua kolom (Member di kiri, Harian & Guest di kanan). Tiap kolom dipisah Belum check-in (atas) dan
+// Sudah check-in (bawah), nama urut A-Z. Aksi On / Off / Pulang / Ralat / Cancel untuk pemain yang dipilih, tombolnya di atas.
+function DaftarTerdaftar({ kiri, kanan, profiles, bisaKontrol, sibuk, onAksi }) {
   const [pilihan, setPilihan] = useState(() => new Set());
-  if (items.length === 0) return <div className="empty">Belum ada.</div>;
+  const semua = [...kiri, ...kanan];
+  if (semua.length === 0) return <div className="empty">Belum ada.</div>;
 
-  const terpilihList = items.filter((p) => pilihan.has(p.id));
+  const terpilihList = semua.filter((p) => pilihan.has(p.id));
   const jumlahTerpilih = terpilihList.length;
-  const semuaTerpilih = jumlahTerpilih === items.length;
-  const adaHadir = terpilihList.some((p) => bisaDiaksi('hadir', p));
-  const adaRalat = terpilihList.some((p) => bisaDiaksi('ralat', p));
+  const semuaTerpilih = jumlahTerpilih === semua.length;
+  const bisa = (aksi) => terpilihList.some((p) => bisaDiaksi(aksi, p));
 
   function toggle(id) {
     setPilihan((lama) => {
@@ -436,19 +508,12 @@ function DaftarPeserta({ items, profiles, bisaKontrol, sibuk, onAksi }) {
     });
   }
   function toggleSemua() {
-    setPilihan(semuaTerpilih ? new Set() : new Set(items.map((p) => p.id)));
+    setPilihan(semuaTerpilih ? new Set() : new Set(semua.map((p) => p.id)));
   }
   async function jalankan(aksi) {
     const dijalankan = await onAksi(aksi, terpilihList.map((p) => p.id));
     if (dijalankan) setPilihan(new Set());
   }
-
-  const { belum, sudah, tidakHadir } = kelompokkanPeserta(items, (p) => namaPeserta(p, profiles));
-  const grup = [
-    { kunci: 'belum', judul: 'Belum check-in', data: belum, garis: '#ffffff33', redup: false },
-    { kunci: 'sudah', judul: 'Sudah check-in', data: sudah, garis: '#9ed6b0', redup: false },
-    { kunci: 'tidak', judul: 'Tidak hadir', data: tidakHadir, garis: '#b5493a', redup: true },
-  ].filter((g) => g.data.length > 0);
 
   const tombol = { padding: '6px 12px' };
 
@@ -468,27 +533,52 @@ function DaftarPeserta({ items, profiles, bisaKontrol, sibuk, onAksi }) {
             </span>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
-            <button className="secondary" style={tombol} disabled={sibuk || !adaHadir} onClick={() => jalankan('hadir')}>Hadir</button>
-            <button className="danger" style={tombol} disabled={sibuk || !adaHadir} onClick={() => jalankan('tidak_hadir')}>Tidak Hadir</button>
-            <button className="secondary" style={tombol} disabled={sibuk || !adaRalat} onClick={() => jalankan('ralat')}>Ralat</button>
+            <button className="secondary" style={tombol} disabled={sibuk || !bisa('on')} onClick={() => jalankan('on')}>On</button>
+            <button className="danger" style={tombol} disabled={sibuk || !bisa('off')} onClick={() => jalankan('off')}>Off</button>
+            <button className="secondary" style={tombol} disabled={sibuk || !bisa('pulang')} onClick={() => jalankan('pulang')}>Pulang</button>
+            <button className="secondary" style={tombol} disabled={sibuk || !bisa('ralat')} onClick={() => jalankan('ralat')}>Ralat</button>
             <button className="danger" style={tombol} disabled={sibuk || jumlahTerpilih === 0} onClick={() => jalankan('cancel')}>Cancel</button>
           </div>
         </div>
       )}
 
-      <DuaKolom
-        grup={grup}
-        renderBaris={(p, g) => (
-          <BarisKompak
-            label={namaPeserta(p, profiles)}
-            terpilih={pilihan.has(p.id)}
-            bisaPilih={bisaKontrol}
-            onToggle={() => toggle(p.id)}
-            garis={g.garis}
-            redup={g.redup}
-          />
-        )}
-      />
+      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <KolomPeserta judul="Member" items={kiri} profiles={profiles} bisaKontrol={bisaKontrol} pilihan={pilihan} onToggle={toggle} />
+        <KolomPeserta judul="Harian & Guest" items={kanan} profiles={profiles} bisaKontrol={bisaKontrol} pilihan={pilihan} onToggle={toggle} />
+      </div>
+    </div>
+  );
+}
+
+function KolomPeserta({ judul, items, profiles, bisaKontrol, pilihan, onToggle }) {
+  const { belum, sudah, pulang, tidakHadir } = kelompokkanPeserta(items, (p) => namaPeserta(p, profiles));
+  const grup = [
+    { kunci: 'belum', judul: 'Belum check-in', data: belum, garis: '#ffffff33', redup: false },
+    { kunci: 'sudah', judul: 'Sudah check-in', data: sudah, garis: '#9ed6b0', redup: false },
+    { kunci: 'pulang', judul: 'Pulang', data: pulang, garis: '#8a8a8a', redup: true },
+    { kunci: 'off', judul: 'Off', data: tidakHadir, garis: '#b5493a', redup: true },
+  ].filter((g) => g.data.length > 0);
+
+  return (
+    <div style={{ flex: '1 1 0', minWidth: 0 }}>
+      <p style={{ fontWeight: 700, fontSize: 12, margin: '0 0 6px' }}>{judul} ({items.length})</p>
+      {items.length === 0 && <p className="subtle" style={{ fontSize: 11, margin: 0 }}>Belum ada.</p>}
+      {grup.map((g) => (
+        <div key={g.kunci}>
+          <p className="subtle" style={{ fontSize: 11, fontWeight: 600, margin: '10px 0 6px' }}>{g.judul} ({g.data.length})</p>
+          {g.data.map((p) => (
+            <BarisKompak
+              key={p.id}
+              label={namaPeserta(p, profiles)}
+              terpilih={pilihan.has(p.id)}
+              bisaPilih={bisaKontrol}
+              onToggle={() => onToggle(p.id)}
+              garis={g.garis}
+              redup={g.redup}
+            />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
