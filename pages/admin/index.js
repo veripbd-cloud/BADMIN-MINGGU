@@ -177,7 +177,7 @@ export default function AdminPage() {
             <div>
               <strong>{p.nama}</strong> <span className="badge">{p.tipe}</span>
               <div className="subtle" style={{ fontSize: 11, marginTop: 4 }}>
-                Level usulan: <strong>{p.level_self || '-'}</strong> · Daftar: {new Date(p.tanggal_daftar).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}
+                Grade: <strong>{p.grade || '-'}</strong> · Level usulan: <strong>{p.level_self || '-'}</strong> · Daftar: {new Date(p.tanggal_daftar).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}
               </div>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

@@ -35,7 +35,7 @@ export default function KelolaUser() {
     setForm({
       nama: u.nama || '', email: u.email || '', password: '',
       tanggal_daftar: u.tanggal_daftar ? u.tanggal_daftar.slice(0, 10) : '',
-      tipe: u.tipe || 'harian', level_self: u.level_self || '', level_final: u.level_final || '',
+      tipe: u.tipe || 'harian', level_self: u.level_self || '', level_final: u.level_final || '', grade: u.grade || '',
     });
   }
 
@@ -86,6 +86,13 @@ export default function KelolaUser() {
               <option value="member">Member</option>
               <option value="harian">Harian</option>
             </select>
+            <label>Grade</label>
+            <select value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })}>
+              <option value="">-</option>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+            </select>
             <div style={{ display: 'flex', gap: 10 }}>
               <div style={{ flex: 1 }}>
                 <label>Level Pengajuan</label>
@@ -114,7 +121,7 @@ export default function KelolaUser() {
             <div>
               <strong>{u.nama}</strong>
               <div className="subtle" style={{ fontSize: 11, marginTop: 2 }}>
-                {u.email} · Level: {u.level_final || '-'} (usulan: {u.level_self || '-'})
+                {u.email} · Grade: <strong>{u.grade || '-'}</strong> · Level: {u.level_final || '-'} (usulan: {u.level_self || '-'})
               </div>
             </div>
             {u.role === 'super_admin' && profile.role !== 'super_admin'
