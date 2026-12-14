@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabaseClient';
 export default function Register() {
   const router = useRouter();
   const [form, setForm] = useState({
-    nama: '', email: '', password: '', tipe: 'harian', level_self: 'Bisa Jump Smash',
+    nama: '', email: '', password: '', tipe: 'harian', level_self: 'Bisa Jump Smash', grade: '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,7 +33,7 @@ export default function Register() {
 
     const userId = data.user?.id;
     if (userId) {
-      const { error: profileError } = await supabase.from('profiles').insert({
+      const baris = {
         id: userId,
         nama: form.nama,
         tipe: form.tipe,
@@ -41,7 +41,12 @@ export default function Register() {
         level_final: null,
         status_approval: 'pending',
         role: 'player',
-      });
+      };
+      let { error: profileError } = await supabase.from('profiles').insert({ ...baris, grade: form.grade });
+      if (profileError && String(profileError.message).includes('grade')) {
+        // kolom grade belum dibuat di database: tetap simpan profilnya tanpa grade
+        ({ error: profileError } = await supabase.from('profiles').insert(baris));
+      }
       if (profileError) {
         setLoading(false);
         setError('Akun dibuat tapi profil gagal disimpan: ' + profileError.message);
@@ -74,6 +79,14 @@ export default function Register() {
         <select value={form.tipe} onChange={(e) => update('tipe', e.target.value)}>
           <option value="harian">Pemain harian</option>
           <option value="member">Member</option>
+        </select>
+
+        <label>Grade</label>
+        <select required value={form.grade} onChange={(e) => update('grade', e.target.value)}>
+          <option value="" disabled>Pilih grade</option>
+          <option value="A">A</option>
+          <option value="B">B</option>
+          <option value="C">C</option>
         </select>
 
         <label>Level (perkiraan sendiri)</label>
