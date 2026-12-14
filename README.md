@@ -78,6 +78,7 @@ Urutan SQL (jalankan di Supabase → SQL Editor, sekali saja per file):
 7. `tutup_baca_langsung.sql` (opsional, setelah Kas, Profil, dan halaman peserta konfirmasi dicek normal)
 8. `migrasi_member_belum_bayar.sql` → deadline bayar (3 hari sejak dibuka) + tahap 2 member bulanan (yang daftar tapi belum bayar sampai deadline bayar diturunkan jadi harian); aman dijalankan ulang
 9. `migrasi_lapangan.sql` → kolom daftar lapangan per sesi (jumlah & nama lapangan diatur di Pengaturan)
+10. `migrasi_grade_onoff.sql` → grade pemain (A/B/C), grade guest, dan tombol Pulang (kolom waktu_pulang)
 
 Catatan: `schema.sql` adalah skema awal dan tidak mencerminkan semua perubahan; sebagian perubahan
 dilakukan lewat migrasi. `migrasi_member_sejak.sql` dan `bersihkan_histori.sql` bukan bagian setup
