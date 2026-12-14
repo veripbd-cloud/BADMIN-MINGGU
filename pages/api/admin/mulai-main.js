@@ -1,4 +1,5 @@
 import { supabaseAdmin, getProfileFromRequest, isAdmin } from '../../../lib/supabaseAdmin';
+import { sudahPulang } from '../../../lib/aksiPeserta';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
@@ -33,6 +34,13 @@ export default async function handler(req, res) {
 
   if (bentrok && bentrok.length > 0) {
     return res.status(400).json({ error: 'Ada pemain yang dipilih ternyata sudah main di lapangan lain. Refresh halaman dan coba lagi.' });
+  }
+
+  // Pemain yang sudah ditandai Pulang tidak boleh masuk lapangan
+  const { data: cekPulang } = await supabaseAdmin
+    .from('pendaftaran_sesi').select('id, waktu_checkin, waktu_pulang').in('id', pendaftaran_ids);
+  if ((cekPulang || []).some((x) => sudahPulang(x))) {
+    return res.status(400).json({ error: 'Ada pemain yang sudah ditandai Pulang. Refresh halaman dan pilih ulang.' });
   }
 
   const { data: gameBaru, error: gameError } = await supabaseAdmin
