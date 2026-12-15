@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabaseClient';
 export default function Register() {
   const router = useRouter();
   const [form, setForm] = useState({
-    nama: '', email: '', password: '', tipe: 'harian', level_self: 'Bisa Jump Smash', grade: '',
+    nama: '', email: '', password: '', tipe: 'harian', level_self: '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,11 +42,7 @@ export default function Register() {
         status_approval: 'pending',
         role: 'player',
       };
-      let { error: profileError } = await supabase.from('profiles').insert({ ...baris, grade: form.grade });
-      if (profileError && String(profileError.message).includes('grade')) {
-        // kolom grade belum dibuat di database: tetap simpan profilnya tanpa grade
-        ({ error: profileError } = await supabase.from('profiles').insert(baris));
-      }
+      const { error: profileError } = await supabase.from('profiles').insert(baris);
       if (profileError) {
         setLoading(false);
         setError('Akun dibuat tapi profil gagal disimpan: ' + profileError.message);
@@ -81,18 +77,12 @@ export default function Register() {
           <option value="member">Member</option>
         </select>
 
-        <label>Grade</label>
-        <select required value={form.grade} onChange={(e) => update('grade', e.target.value)}>
-          <option value="" disabled>Pilih grade</option>
+        <label>Level (perkiraan sendiri)</label>
+        <select required value={form.level_self} onChange={(e) => update('level_self', e.target.value)}>
+          <option value="" disabled>Pilih level</option>
           <option value="A">A</option>
           <option value="B">B</option>
           <option value="C">C</option>
-        </select>
-
-        <label>Level (perkiraan sendiri)</label>
-        <select value={form.level_self} onChange={(e) => update('level_self', e.target.value)}>
-          <option value="Bisa Jump Smash">Bisa Jump Smash</option>
-          <option value="Tidak Bisa Jump Smash">Tidak Bisa Jump Smash</option>
         </select>
 
         {error && <p className="error">{error}</p>}
