@@ -177,12 +177,13 @@ export default function AdminPage() {
             <div>
               <strong>{p.nama}</strong> <span className="badge">{p.tipe}</span>
               <div className="subtle" style={{ fontSize: 11, marginTop: 4 }}>
-                Grade: <strong>{p.grade || '-'}</strong> · Level usulan: <strong>{p.level_self || '-'}</strong> · Daftar: {new Date(p.tanggal_daftar).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}
+                Level usulan: <strong>{p.level_self || '-'}</strong> · Daftar: {new Date(p.tanggal_daftar).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}
               </div>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button className="secondary" onClick={() => approveLevel(p.id, 'Bisa Jump Smash')}>Bisa Jump Smash</button>
-              <button className="secondary" onClick={() => approveLevel(p.id, 'Tidak Bisa Jump Smash')}>Tidak Bisa Jump Smash</button>
+              <button className="secondary" onClick={() => approveLevel(p.id, 'A')}>A</button>
+              <button className="secondary" onClick={() => approveLevel(p.id, 'B')}>B</button>
+              <button className="secondary" onClick={() => approveLevel(p.id, 'C')}>C</button>
             </div>
           </div>
         </div>
