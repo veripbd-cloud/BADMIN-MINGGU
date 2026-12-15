@@ -7,7 +7,8 @@ import Memuat from '../../components/Memuat';
 import { tampilToast } from '../../components/Toast';
 import { kelompokkanPeserta, bisaDiaksi, jalankanBerbatas, sudahPulang } from '../../lib/aksiPeserta';
 import { KotakCentang, BarisKompak } from '../../components/DaftarPilih';
-import { namaLapangan } from '../../lib/namaPemain';
+import { namaLapangan, levelPemain } from '../../lib/namaPemain';
+import { rekomendasiGame } from '../../lib/rekomendasi';
 import { bacaDaftarLapangan } from '../../lib/lapangan';
 
 
@@ -32,9 +33,11 @@ export default function DetailSesi() {
   const [semuaPendaftaran, setSemuaPendaftaran] = useState([]);
   const [profiles, setProfiles] = useState({});
   const [pilihanPerLapangan, setPilihanPerLapangan] = useState({});
-  const [barisBaru, setBarisBaru] = useState(() => Array.from({ length: 5 }, () => ({ nama: '', grade: '' })));
+  const [barisBaru, setBarisBaru] = useState(() => Array.from({ length: 5 }, () => ({ nama: '', level: '' })));
   const [semuaAkun, setSemuaAkun] = useState([]);
   const [sedangTambah, setSedangTambah] = useState(false);
+  const [riwayat, setRiwayat] = useState(null); // pasangan yang pernah satu tim, dimuat saat Random ditekan
+  const [acakSibuk, setAcakSibuk] = useState('');
   const [msg, setMsg] = useState('');
 
   const [bukaTerdaftar, setBukaTerdaftar] = useState(false);
@@ -45,6 +48,7 @@ export default function DetailSesi() {
   const isAdmin = profile && (profile.role === 'admin' || profile.role === 'super_admin');
 
   async function load() {
+    setRiwayat(null); // riwayat pasangan dimuat ulang saat Random berikutnya (game baru bisa sudah ada)
     if (!id) return;
     const { data: sesiData } = await supabase.from('sesi').select('*').eq('id', id).single();
     setSesi(sesiData);
@@ -146,9 +150,9 @@ export default function DetailSesi() {
     setBarisBaru((lama) => lama.map((b, i) => (i === indeks ? { ...b, ...perubahan } : b)));
   }
 
-  // Tambahkan sampai 5 pemain sekaligus: nama yang cocok dengan akun = pemain berakun, selain itu pemain baru + Grade
+  // Tambahkan sampai 5 pemain sekaligus: nama yang cocok dengan akun = pemain berakun, selain itu pemain baru + Level
   async function tambahPemain() {
-    const isi = barisBaru.map((b) => ({ nama: b.nama.trim(), grade: b.grade })).filter((b) => b.nama);
+    const isi = barisBaru.map((b) => ({ nama: b.nama.trim(), level: b.level })).filter((b) => b.nama);
     if (isi.length === 0) { tampilToast('Isi minimal satu nama pemain', 'error'); return; }
 
     const dipakai = new Set();
@@ -159,8 +163,8 @@ export default function DetailSesi() {
       dipakai.add(kunci);
       const akun = cariAkun(b.nama);
       if (akun) pemain.push({ player_id: akun.id });
-      else if (['A', 'B', 'C'].includes(b.grade)) pemain.push({ nama: b.nama, grade: b.grade });
-      else { tampilToast(`Pilih Grade dulu untuk ${b.nama}`, 'error'); return; }
+      else if (['A', 'B', 'C'].includes(b.level)) pemain.push({ nama: b.nama, level: b.level });
+      else { tampilToast(`Pilih Level dulu untuk ${b.nama}`, 'error'); return; }
     }
 
     setSedangTambah(true);
@@ -181,7 +185,7 @@ export default function DetailSesi() {
 
     // yang berhasil dikosongkan, yang gagal tetap di formulir supaya bisa dikoreksi
     const sisa = isi.filter((_, i) => !(daftarHasil[i] && daftarHasil[i].ok));
-    setBarisBaru([...sisa, ...Array.from({ length: 5 }, () => ({ nama: '', grade: '' }))].slice(0, 5));
+    setBarisBaru([...sisa, ...Array.from({ length: 5 }, () => ({ nama: '', level: '' }))].slice(0, 5));
     load();
   }
 
@@ -197,9 +201,38 @@ export default function DetailSesi() {
     const pilihan = pilihanPerLapangan[kodeLapangan] || [];
     if (pilihan.length === 0) { setMsg('Pilih minimal 1 pemain dari antrian dulu'); return; }
     setMsg('');
-    await apiCall('/api/admin/mulai-main', { sesi_id: id, lapangan: kodeLapangan, pendaftaran_ids: pilihan }, 'Game dimulai ✓');
+    const hasilMulai = await apiCall('/api/admin/mulai-main', { sesi_id: id, lapangan: kodeLapangan, pendaftaran_ids: pilihan }, 'Game dimulai ✓');
+    if (hasilMulai.ok && hasilMulai.json && hasilMulai.json.peringatan) setMsg(hasilMulai.json.peringatan);
     setPilihanPerLapangan((prev) => ({ ...prev, [kodeLapangan]: [] }));
     load();
+  }
+
+  // Riwayat pasangan sesi ini (dari tabel game_pemain yang sudah ada). Dimuat sekali saat Random ditekan, bukan tiap buka halaman.
+  async function ambilRiwayat() {
+    if (riwayat) return riwayat;
+    const hasil = await apiCall('/api/admin/riwayat-partner', { sesi_id: id });
+    if (!hasil.ok) return null;
+    const data = (hasil.json && hasil.json.pasangan) || [];
+    setRiwayat(data);
+    if (hasil.json && hasil.json.peringatan) setMsg(hasil.json.peringatan);
+    return data;
+  }
+
+  // Random / Random Mix: isi pilihan pemain lapangan ini dengan rekomendasi (2 pemain pertama = tim 1, 2 berikutnya = tim 2).
+  // Tekan lagi untuk mengacak ulang. Game baru mulai setelah admin menekan Mulai Main.
+  async function acakLapangan(kodeLapangan, mode) {
+    if (acakSibuk) return;
+    setAcakSibuk(kodeLapangan);
+    const pasangan = await ambilRiwayat();
+    setAcakSibuk('');
+    if (pasangan === null) return;
+
+    const dipakaiLain = new Set(Object.entries(pilihanPerLapangan).filter(([k]) => k !== kodeLapangan).flatMap(([, ids]) => ids));
+    const antrian = antrianMenunggu.filter((p) => !dipakaiLain.has(p.id)).map((p) => ({ id: p.id, level: levelPemain(p, profiles) }));
+    const hasil = rekomendasiGame({ antrian, pasangan, mode });
+    if (!hasil.ok) { tampilToast(hasil.alasan, 'error'); return; }
+    setPilihanPerLapangan((prev) => ({ ...prev, [kodeLapangan]: [...hasil.tim1, ...hasil.tim2] }));
+    if (hasil.catatan) tampilToast(hasil.catatan);
   }
 
   async function selesaiMain(kodeLapangan) {
@@ -261,6 +294,7 @@ export default function DetailSesi() {
 
   // Lapangan yang dipakai sesi ini (sesi lama tanpa data ini = 4 lapangan bawaan seperti sebelumnya)
   const daftarLapangan = bacaDaftarLapangan(sesi.daftar_lapangan);
+  const namaDiPilihan = (pid) => { const q = semuaTerdaftar.find((x) => x.id === pid); return q ? namaLapangan(q, profiles) : '?'; };
 
   const sesiBerakhir = new Date() > new Date(sesi.tanggal + 'T10:00:00+07:00');
   const bisaAdminKontrol = isAdmin && !sesiBerakhir;
@@ -339,7 +373,7 @@ export default function DetailSesi() {
         <div className="card">
           <strong>Tambahkan Pemain</strong>
           <p className="subtle" style={{ fontSize: 11, margin: '6px 0 8px' }}>
-            Ketik nama untuk memilih pemain yang punya akun (Member/Harian), atau isi nama baru lalu pilih Grade.
+            Ketik nama untuk memilih pemain yang punya akun (Member/Harian), atau isi nama baru lalu pilih Level. Level pemain berakun mengikuti Level Final di Kelola User.
             Pemain baru ikut kena tagihan seperti harian.
           </p>
           <datalist id="daftar-akun">
@@ -359,10 +393,10 @@ export default function DetailSesi() {
                 <select
                   style={{ width: 96, flex: 'none' }}
                   disabled={!!akun}
-                  value={akun ? (akun.grade || '') : b.grade}
-                  onChange={(e) => ubahBaris(i, { grade: e.target.value })}
+                  value={akun ? (akun.level_final || '') : b.level}
+                  onChange={(e) => ubahBaris(i, { level: e.target.value })}
                 >
-                  <option value="">{akun ? '-' : 'Grade'}</option>
+                  <option value="">{akun ? '-' : 'Level'}</option>
                   <option value="A">A</option>
                   <option value="B">B</option>
                   <option value="C">C</option>
@@ -401,7 +435,7 @@ export default function DetailSesi() {
       {isAdmin && (
         <>
           <h2>Lapangan</h2>
-          <p className="subtle">Klik pemain dari antrian di bawah kartu lapangan buat mulai main, atau klik Selesai kalau game-nya udah kelar.</p>
+          <p className="subtle">Klik pemain dari antrian (2 pemain pertama = Tim 1, 2 berikutnya = Tim 2), atau pakai Random / Random Mix, lalu klik Mulai Main. Klik Selesai Main kalau game-nya udah kelar.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 12 }}>
             {daftarLapangan.map((kode) => {
               const pemain = pemainDiLapangan(kode);
@@ -429,7 +463,7 @@ export default function DetailSesi() {
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
                         <button disabled={!bisaAdminKontrol} onClick={() => selesaiMain(kode)}>Selesai Main</button>
-                        <button className="secondary" disabled={!bisaAdminKontrol} onClick={() => batalMain(kode)}>Batal</button>
+                        <button className="secondary" disabled={!bisaAdminKontrol} onClick={() => batalMain(kode)}>Cancel</button>
                       </div>
                     </>
                   )}
@@ -452,13 +486,23 @@ export default function DetailSesi() {
                           );
                         })}
                       </div>
-                      <button
-                        className="secondary"
-                        disabled={!bisaAdminKontrol || !(pilihanPerLapangan[kode] || []).length}
-                        onClick={() => mulaiMain(kode)}
-                      >
-                        Mulai Main
-                      </button>
+                      {(pilihanPerLapangan[kode] || []).length === 4 && (
+                        <p className="subtle" style={{ fontSize: 12, margin: '0 0 8px' }}>
+                          Tim 1: {namaDiPilihan(pilihanPerLapangan[kode][0])} &amp; {namaDiPilihan(pilihanPerLapangan[kode][1])}
+                          {' · '}Tim 2: {namaDiPilihan(pilihanPerLapangan[kode][2])} &amp; {namaDiPilihan(pilihanPerLapangan[kode][3])}
+                        </p>
+                      )}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        <button
+                          className="secondary"
+                          disabled={!bisaAdminKontrol || !(pilihanPerLapangan[kode] || []).length}
+                          onClick={() => mulaiMain(kode)}
+                        >
+                          Mulai Main
+                        </button>
+                        <button className="secondary" disabled={!bisaAdminKontrol || !!acakSibuk} onClick={() => acakLapangan(kode, 'random')}>Random</button>
+                        <button className="secondary" disabled={!bisaAdminKontrol || !!acakSibuk} onClick={() => acakLapangan(kode, 'mix')}>Random Mix</button>
+                      </div>
                     </>
                   )}
                 </div>
