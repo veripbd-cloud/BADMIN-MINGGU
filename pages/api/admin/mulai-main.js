@@ -57,17 +57,33 @@ export default async function handler(req, res) {
     .select('id, player_id')
     .in('id', pendaftaran_ids);
 
-  const rows = (baris || []).map((b) => ({
-    game_id: gameBaru.id,
-    player_id: b.player_id, // null buat guest, itu gak masalah (kolom sudah nullable)
-    pendaftaran_sesi_id: b.id,
-  }));
-  await supabaseAdmin.from('game_pemain').insert(rows);
+  // Urutan pilihan menentukan tim: 2 pemain pertama = tim 1, 2 berikutnya = tim 2 (dipakai Random untuk
+  // menghindari pasangan yang sama). Tim hanya dicatat kalau pemainnya tepat 4.
+  const petaBaris = new Map((baris || []).map((b) => [b.id, b]));
+  const catatTim = pendaftaran_ids.length === 4;
+  const rows = [];
+  pendaftaran_ids.forEach((pid, urutan) => {
+    const b = petaBaris.get(pid);
+    if (!b) return;
+    rows.push({
+      game_id: gameBaru.id,
+      player_id: b.player_id, // null buat guest, itu gak masalah (kolom sudah nullable)
+      pendaftaran_sesi_id: b.id,
+      ...(catatTim ? { tim: urutan < 2 ? 1 : 2 } : {}),
+    });
+  });
+  let peringatan;
+  let { error: errPemain } = await supabaseAdmin.from('game_pemain').insert(rows);
+  if (errPemain && String(errPemain.message).includes('tim')) {
+    // SQL belum dijalankan: game tetap dicatat, hanya tanpa info tim
+    ({ error: errPemain } = await supabaseAdmin.from('game_pemain').insert(rows.map(({ tim, ...sisa }) => sisa)));
+    peringatan = 'Kolom tim belum ada, jadi Random belum bisa menghindari pasangan yang sama. Jalankan migrasi_tim_partner.sql di Supabase.';
+  }
 
   await supabaseAdmin
     .from('pendaftaran_sesi')
     .update({ status_main: 'main', lapangan_sekarang: lapangan })
     .in('id', pendaftaran_ids);
 
-  return res.status(200).json({ data: gameBaru });
+  return res.status(200).json({ data: gameBaru, peringatan });
 }

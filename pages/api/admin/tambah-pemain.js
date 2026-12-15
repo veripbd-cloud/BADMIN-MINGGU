@@ -1,11 +1,11 @@
 import { supabaseAdmin, getProfileFromRequest, isAdmin } from '../../../lib/supabaseAdmin';
 
-const GRADE = ['A', 'B', 'C'];
+const LEVEL = ['A', 'B', 'C'];
 const MAKS_SEKALIGUS = 10;
 
 // Admin menambahkan beberapa pemain sekaligus ke sesi:
 //  - { player_id }        -> pemain yang punya akun (Member/Harian), didaftarkan sesuai tipenya
-//  - { nama, grade }      -> pemain baru tanpa akun (guest), grade A/B/C wajib
+//  - { nama, level }      -> pemain baru tanpa akun (guest), Level A/B/C wajib (disimpan di kolom grade_guest)
 // Kolam tetap maksimal kuota_total orang; guest juga dibatasi kuota guest.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
@@ -67,15 +67,15 @@ export default async function handler(req, res) {
   async function tambahGuest(item) {
     const nama = String(item.nama || '').trim();
     if (!nama) return { ok: false, error: 'Nama kosong' };
-    if (!GRADE.includes(item.grade)) return { ok: false, nama, error: 'Grade belum dipilih (A, B, atau C)' };
+    if (!LEVEL.includes(item.level)) return { ok: false, nama, error: 'Level belum dipilih (A, B, atau C)' };
     if (jumlahGuest >= kuotaGuest) return { ok: false, nama, error: `Kuota guest penuh (maks ${kuotaGuest} orang)` };
     if (terisi >= sesi.kuota_total) return { ok: false, nama, error: `Kapasitas sesi penuh (${sesi.kuota_total} orang)` };
 
     const baris = { sesi_id, player_id: null, nama_guest: nama, tipe_slot: 'guest', status_daftar: 'terdaftar', waktu_daftar: new Date().toISOString() };
-    let { error } = await supabaseAdmin.from('pendaftaran_sesi').insert({ ...baris, grade_guest: item.grade });
+    let { error } = await supabaseAdmin.from('pendaftaran_sesi').insert({ ...baris, grade_guest: item.level });
     if (error && String(error.message).includes('grade_guest')) {
       ({ error } = await supabaseAdmin.from('pendaftaran_sesi').insert(baris));
-      peringatan = 'Kolom grade_guest belum ada, jadi grade pemain baru tidak tersimpan. Jalankan migrasi_grade_onoff.sql di Supabase.';
+      peringatan = 'Kolom grade_guest belum ada, jadi level pemain baru tidak tersimpan. Jalankan migrasi_grade_onoff.sql di Supabase.';
     }
     if (error) return { ok: false, nama, error: error.message };
     terisi += 1;
