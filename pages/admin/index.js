@@ -6,6 +6,7 @@ import { useAuth, getAccessToken } from '../../lib/useAuth';
 import TopBar from '../../components/TopBar';
 import Memuat from '../../components/Memuat';
 import { tampilToast } from '../../components/Toast';
+import KonfirmasiYaTidak from '../../components/KonfirmasiYaTidak';
 import { cekDaftarLapangan, daftarLapanganUntukForm, LAPANGAN_MAKS } from '../../lib/lapangan';
 
 const TEKS_SESI = 'Sesi main jam 07:00–10:00 di tanggal ini. Deadline batal otomatis: H-1 (sehari sebelumnya) jam 23:59 WIB (setelah itu batal harus lewat admin). Sesi otomatis dianggap selesai begitu lewat jam 10:00.';
@@ -30,6 +31,9 @@ export default function AdminPage() {
 
   const [buatJenis, setBuatJenis] = useState('');
   const [buatForm, setBuatForm] = useState({ tanggal: '', bulanTahun: '', label: '' });
+  const [daftarHapus, setDaftarHapus] = useState(null); // 3 sesi main + 3 konfirmasi member terakhir
+  const [hapusTarget, setHapusTarget] = useState(null); // { jenis, id } yang menunggu jawaban Ya / Tidak
+  const [sedangHapus, setSedangHapus] = useState(false);
 
   const isAdmin = profile && (profile.role === 'admin' || profile.role === 'super_admin');
 
@@ -115,6 +119,45 @@ export default function AdminPage() {
     tampilPesan(`Berhasil di-approve sebagai ${level_final}.`);
     load();
   }
+
+  async function panggilHapus(body) {
+    const token = await getAccessToken();
+    const res = await fetch('/api/admin/hapus-sesi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => ({}));
+    return { ok: res.ok, json };
+  }
+
+  async function muatDaftarHapus() {
+    setDaftarHapus(null);
+    const { ok, json } = await panggilHapus({ aksi: 'daftar' });
+    if (!ok) { tampilPesan(json.error || 'Gagal memuat daftar sesi.', true); return; }
+    setDaftarHapus(json);
+  }
+
+  // Menekan "Hapus" hanya membuka popup konfirmasi. Penghapusan baru berjalan kalau jawabannya "Ya".
+  function mintaHapus(jenis, id) {
+    setHapusTarget({ jenis, id });
+  }
+
+  async function jalankanHapus() {
+    if (!hapusTarget) return;
+    setSedangHapus(true);
+    const { ok, json } = await panggilHapus({ aksi: 'hapus', jenis: hapusTarget.jenis, id: hapusTarget.id });
+    setSedangHapus(false);
+    setHapusTarget(null);
+    if (!ok) { tampilPesan(json.error || 'Gagal menghapus.', true); return; }
+    tampilToast(json.pesan || 'Sesi dihapus ✓');
+    muatDaftarHapus();
+  }
+
+  useEffect(() => {
+    if (buatJenis === 'hapus') muatDaftarHapus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buatJenis]);
 
   async function submitBuat(e) {
     e.preventDefault();
@@ -240,13 +283,14 @@ export default function AdminPage() {
         )}
       </div>
 
-      <h2>Buat Baru</h2>
+      <h2>Manage Sesi</h2>
       <form className="card" onSubmit={submitBuat}>
         <label style={{ marginTop: 0 }}>Jenis</label>
         <select value={buatJenis} onChange={(e) => setBuatJenis(e.target.value)} required>
-          <option value="">Pilih jenis...</option>
+          <option value="">Pilih Jenis...</option>
           <option value="sesi">Buat Sesi Baru</option>
           <option value="member">Konfirmasi Member Bulanan</option>
+          <option value="hapus">Hapus Sesi / Konfirmasi Member</option>
         </select>
 
         {buatJenis === 'sesi' && (
@@ -269,12 +313,61 @@ export default function AdminPage() {
           </>
         )}
 
-        {buatJenis && (
+        {buatJenis === 'hapus' && (
+          <>
+            <p className="subtle" style={{ fontSize: 11, margin: '10px 0 0' }}>
+              Hanya 3 sesi main terakhir dan 3 konfirmasi member bulanan terakhir yang bisa dihapus. Tagihan yang belum lunas ikut terhapus;
+              tagihan yang sudah lunas dan catatan Kas tetap tersimpan.
+            </p>
+            {!daftarHapus && <div className="empty">Memuat…</div>}
+            {daftarHapus && (
+              <>
+                <p style={{ fontWeight: 600, fontSize: 12, margin: '16px 0 6px' }}>Sesi Main Terakhir</p>
+                {daftarHapus.sesi.length === 0 && <div className="empty">Belum ada sesi.</div>}
+                {daftarHapus.sesi.map((s) => (
+                  <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: '1px solid #ffffff1a' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>
+                        {new Date(`${s.tanggal}T00:00:00Z`).toLocaleDateString('id-ID', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                      </div>
+                      <div className="subtle" style={{ fontSize: 11 }}>{s.label ? `${s.label} · ` : ''}{s.status} · {s.jumlah_terdaftar} peserta</div>
+                    </div>
+                    <button type="button" className="danger" style={{ padding: '6px 14px' }} onClick={() => mintaHapus('sesi', s.id)}>Hapus</button>
+                  </div>
+                ))}
+
+                <p style={{ fontWeight: 600, fontSize: 12, margin: '18px 0 6px' }}>Konfirmasi Member Bulanan Terakhir</p>
+                {daftarHapus.member.length === 0 && <div className="empty">Belum ada konfirmasi member.</div>}
+                {daftarHapus.member.map((m) => (
+                  <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: '1px solid #ffffff1a' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>
+                        {new Date(Date.UTC(m.tahun, m.bulan - 1, 1)).toLocaleDateString('id-ID', { timeZone: 'UTC', month: 'long', year: 'numeric' })}
+                      </div>
+                      <div className="subtle" style={{ fontSize: 11 }}>{m.label ? `${m.label} · ` : ''}{m.jumlah_terdaftar} peserta{m.diproses ? ' · sudah diproses' : ''}</div>
+                    </div>
+                    <button type="button" className="danger" style={{ padding: '6px 14px' }} onClick={() => mintaHapus('member', m.id)}>Hapus</button>
+                  </div>
+                ))}
+              </>
+            )}
+          </>
+        )}
+
+        {buatJenis && buatJenis !== 'hapus' && (
           <div className="form-actions">
             <button type="submit">{buatJenis === 'sesi' ? 'Buat Sesi' : 'Buka Sesi'}</button>
           </div>
         )}
       </form>
+
+      <KonfirmasiYaTidak
+        terbuka={!!hapusTarget}
+        pesan="Apakah kamu yakin ingin menghapus sesi?"
+        onYa={jalankanHapus}
+        onTidak={() => setHapusTarget(null)}
+        sibuk={sedangHapus}
+      />
     </div>
   );
 }
